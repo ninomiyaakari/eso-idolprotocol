@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>偶像的职业素养</title>
+<style>
+  :root {
+    --gold: #FEBA50;
+    --gold-light: #FEE0A0;
+    --gold-pale: #FFF8E6;
+    --teal: #1BBCB5;
+    --teal-light: #D8F9FB;
+    --teal-dark: #0E8A85;
+    --jelly-shadow: 0 8px 32px rgba(27,188,181,0.22), 0 2px 8px rgba(254,186,80,0.18);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    min-height: 100vh; height: 100%;
+    font-family: 'Microsoft YaHei', '微软雅黑', sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; position: relative;
+    background: #edfcfb;
+  }
+
+  .wave-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+  #waveCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .overlay-end {
+    position: fixed; inset: 0;
+    background: linear-gradient(160deg, rgba(27,188,181,0.6) 0%, rgba(254,186,80,0.5) 100%);
+    mix-blend-mode: multiply;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.45s ease;
+    z-index: 200;
+  }
+  .overlay-end.show { opacity: 1; pointer-events: all; }
+
+  .overlay-dark {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.22);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.45s ease;
+    z-index: 201;
+  }
+  .overlay-dark.show { opacity: 1; pointer-events: all; }
+
+  .end-text {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 202; opacity: 0; pointer-events: none;
+    /* 出现时延迟0.15s，消失时用 .hiding 类无延迟同步 */
+    transition: opacity 0.4s ease 0.15s;
+  }
+  .end-text.show { opacity: 1; pointer-events: all; }
+  .end-text.hiding { transition: opacity 0.45s ease 0s !important; opacity: 0 !important; pointer-events: none !important; }
+  .end-text-inner {
+    background: white; border-radius: 28px;
+    padding: 28px 48px;
+    box-shadow: var(--jelly-shadow);
+    font-size: clamp(22px,5.5vw,32px); font-weight: 900;
+    color: var(--teal);
+    text-shadow: 2px 2px 0 var(--teal-light);
+    letter-spacing: 2px;
+    animation: endPulse 1.2s ease-in-out infinite;
+  }
+  @keyframes endPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.04);} }
+
+  .bg-bubble {
+    position: fixed; border-radius: 50%; opacity: 0.08; pointer-events: none;
+    animation: floatBubble 7s ease-in-out infinite;
+  }
+  .bg-bubble:nth-child(1){width:260px;height:260px;background:var(--teal);top:-70px;left:-70px;}
+  .bg-bubble:nth-child(2){width:170px;height:170px;background:var(--gold);bottom:-50px;right:-50px;animation-delay:2.5s;}
+  .bg-bubble:nth-child(3){width:120px;height:120px;background:var(--teal-light);top:50%;right:-40px;animation-delay:4.5s;}
+  @keyframes floatBubble{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-18px) scale(1.04);}}
+
+  .container {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    width: 100%; max-width: 480px;
+    height: 100vh; padding: 20px 16px;
+  }
+
+  .center-block {
+    display: flex; flex-direction: column;
+    align-items: center;
+    gap: clamp(22px, 5vh, 38px);
+  }
+
+  .title {
+    font-size: clamp(25px, 6.3vw, 38px);
+    color: var(--teal-dark); font-weight: 900;
+    text-shadow: 2px 2px 0 var(--gold-light), 4px 4px 0 rgba(27,188,181,0.2);
+    letter-spacing: 2px; text-align: center;
+    width: clamp(252px, 72vw, 378px);
+  }
+
+  /* ── 倒计时：融合圆圈，降低白色透明度 ── */
+  .timer-wrap {
+    position: relative;
+    width: clamp(252px, 72vw, 378px);
+    height: clamp(280px, 80vw, 420px);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .timer-svg {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    transform: rotate(-90deg);
+  }
+  .timer-track { fill: none; stroke: rgba(27,188,181,0.12); stroke-width: 10; }
+  .timer-arc {
+    fill: none; stroke-width: 10; stroke-linecap: round;
+    stroke: url(#timerGrad);
+    filter: drop-shadow(0 0 7px rgba(27,188,181,0.6)) drop-shadow(0 0 16px rgba(254,186,80,0.3));
+  }
+
+  /* 融合：内圆半透明，让弧线颜色透进来 */
+  .timer-inner {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 76%; aspect-ratio: 1 / 1; /* 强制正圆 */
+    border-radius: 50%;
+    background: rgba(255,255,255,0.72);
+    box-shadow: var(--jelly-shadow), inset 0 2px 6px rgba(255,255,255,0.6);
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(2px);
+    z-index: 2;
+  }
+
+  .timer-num {
+    font-size: clamp(52px,13vw,70px);
+    font-weight: 900; color: var(--teal-dark); text-shadow: none;
+    line-height: 1;
+    text-shadow: none;
+    transition: none;
+  }
+  /* 数字切换时短暂缩放 */
+  .timer-num.pop {
+    animation: numPop 0.3s ease-out forwards;
+  }
+  @keyframes numPop {
+    0%  { transform: scale(1.2); opacity: 0.7; }
+    60% { transform: scale(1.0); opacity: 1; }
+    100%{ transform: scale(1.0); opacity: 1; }
+  }
+
+  .start-btn {
+    background: linear-gradient(135deg, var(--teal) 0%, #3DD8D1 50%, var(--gold) 100%);
+    color: white; border: none; border-radius: 50px;
+    padding: clamp(13px,3.2vw,18px) clamp(43px,10.8vw,72px);
+    font-family: 'Microsoft YaHei', '微软雅黑', sans-serif;
+    font-size: clamp(15px,3.6vw,20px); font-weight: 700; letter-spacing: 2px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 var(--teal-dark), 0 10px 24px rgba(27,188,181,0.4);
+    transition: all 0.15s; position: relative; overflow: hidden;
+  }
+  .start-btn::before{content:'';position:absolute;top:0;left:0;right:0;height:50%;background:rgba(255,255,255,0.22);border-radius:50px 50px 0 0;}
+  .start-btn:hover{transform:translateY(-2px);box-shadow:0 8px 0 var(--teal-dark),0 14px 30px rgba(27,188,181,0.5);}
+  .start-btn:active{transform:translateY(3px);box-shadow:0 3px 0 var(--teal-dark);}
+  .start-btn:disabled{opacity:0.45;cursor:not-allowed;transform:none;}
+
+  .quiz-overlay {
+    position: fixed; inset: 0;
+    background: linear-gradient(135deg, rgba(27,188,181,0.93) 0%, rgba(254,186,80,0.88) 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 100; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease; padding: 24px;
+  }
+  .quiz-overlay.show { opacity: 1; pointer-events: all; }
+
+  .quiz-inner {
+    display: flex; flex-direction: column; align-items: center; gap: 24.2px;
+    width: 100%; max-width: 460px;
+    transform: scale(0.85) translateY(16px);
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .quiz-overlay.show .quiz-inner { transform: scale(1) translateY(0); }
+
+  .answer-timer-wrap {
+    display: none; flex-direction: column; align-items: center; gap: 10px; width: 100%;
+  }
+  .answer-timer-wrap.visible { display: flex; }
+  .answer-timer-num-row { display:flex; align-items:center; gap:8px; }
+  .answer-timer-num { font-size: clamp(28.6px,6.6vw,37.4px); font-weight: 900; color: white; text-shadow: 1px 1px 4px rgba(27,188,181,0.5); }
+  .answer-timer-label { font-size: clamp(13.2px,3.1vw,16.5px); color: rgba(255,255,255,0.85); letter-spacing:1px; }
+  .answer-bar-bg { width:100%; height:12.1px; border-radius:99px; background:rgba(255,255,255,0.3); overflow:hidden; }
+  .answer-bar { height:100%; border-radius:99px; background: linear-gradient(90deg, var(--teal), #A8F0E4, var(--gold)); width:100%; box-shadow: 0 0 10px rgba(27,188,181,0.6); }
+
+  .bubbles-row { display:flex; gap:15.4px; width:100%; }
+  .bubble {
+    flex:1; min-height: clamp(121px,26.4vw,165px);
+    background: white; border-radius: 20px;
+    box-shadow: var(--jelly-shadow), 0 0 0 2.5px rgba(255,255,255,0.5);
+    cursor: pointer; position: relative;
+    border: 2.5px solid transparent;
+    transition: all 0.2s ease;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .bubble::before { content:''; position:absolute; top:0; left:0; right:0; height:3.5px; background: linear-gradient(90deg, var(--teal), var(--gold)); }
+  .bubble-topic { animation: floatA 2.4s ease-in-out infinite; }
+  .bubble-q      { animation: floatB 2.4s ease-in-out infinite; }
+  @keyframes floatA{0%,100%{transform:translateY(0);}50%{transform:translateY(-9px);}}
+  @keyframes floatB{0%,100%{transform:translateY(-9px);}50%{transform:translateY(0);}}
+  .bubble:hover { box-shadow: 0 12px 40px rgba(27,188,181,0.3), 0 0 0 2.5px rgba(255,255,255,0.5); }
+  .bubble.selected {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px var(--teal), var(--jelly-shadow);
+    background: linear-gradient(135deg, var(--teal-light), var(--gold-pale));
+    animation: none !important; transform: scale(1.04);
+  }
+  .bubble-text {
+    font-size: clamp(14px,3.3vw,17.6px); font-weight: 700; color: #1A6662;
+    line-height: 1.5; text-align: center;
+    padding: clamp(17.6px,4.4vw,24.2px) clamp(13.2px,3.3vw,17.6px);
+  }
+  .bubble.selected .bubble-text { color: var(--teal-dark); }
+
+  /* 问号：绝对居中后稍微右移 */
+  .q-symbol {
+    position: absolute;
+    top: 50%; left: calc(50% + 12px);
+    transform: translate(-50%, -50%);
+    font-size: clamp(51px,12.1vw,68px); font-weight: 900; line-height: 1;
+    background: linear-gradient(135deg, var(--teal), var(--gold));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: qWiggle 1.8s ease-in-out infinite;
+    white-space: nowrap;
+  }
+  .bubble.selected .q-symbol { animation: none; }
+  @keyframes qWiggle{
+    0%,100%{transform:translate(-50%,-50%) rotate(0deg) scale(1);}
+    25%{transform:translate(-50%,-50%) rotate(7deg) scale(1.1);}
+    75%{transform:translate(-50%,-50%) rotate(-6deg) scale(0.93);}
+  }
+
+  .tap-hint { color:rgba(255,255,255,0.92); font-size:clamp(13.2px,3.1vw,16.5px); letter-spacing:1px; text-align:center; font-weight:500; }
+
+
+  /* 提示文字浮动动效 — 和泡泡框频率错开 */
+  .float-hint {
+    animation: floatHint 2.8s ease-in-out infinite;
+  }
+  @keyframes floatHint {
+    0%,100% { transform: translateY(0);   opacity: 1;    }
+    35%     { transform: translateY(-5px); opacity: 0.85; }
+    65%     { transform: translateY(-3px); opacity: 0.9;  }
+  }
+
+  .star{position:fixed;font-size:22px;animation:starFloat 1s ease-out forwards;pointer-events:none;z-index:300;}
+  @keyframes starFloat{0%{transform:translateY(0) scale(0) rotate(0deg);opacity:1;}100%{transform:translateY(-130px) scale(1.4) rotate(180deg);opacity:0;}}
+</style>
+</head>
+<body>
+
+<div class="wave-bg"><canvas id="waveCanvas"></canvas></div>
+
+<div class="overlay-end"  id="overlayEnd"></div>
+<div class="overlay-dark" id="overlayDark"></div>
+<div class="end-text" id="endText">
+  <div class="end-text-inner">⏰ 倒计时结束～</div>
+</div>
+
+<div class="bg-bubble"></div>
+<div class="bg-bubble"></div>
+<div class="bg-bubble"></div>
+
+<div class="container">
+  <div class="center-block">
+    <div class="title">✦ 偶像的职业素养 ✦</div>
+
+    <div class="timer-wrap">
+      <svg class="timer-svg" viewBox="0 0 220 220" id="timerSvg">
+        <defs>
+          <linearGradient id="timerGrad" x1="0%" y1="0%" x2="100%" y2="0%" gradientUnits="userSpaceOnUse">
+            <stop offset="0%"   stop-color="#1BBCB5"/>
+            <stop offset="40%"  stop-color="#A8F0E4"/>
+            <stop offset="70%"  stop-color="#FEBA50"/>
+            <stop offset="100%" stop-color="#1BBCB5"/>
+          </linearGradient>
+        </defs>
+        <circle class="timer-track" cx="110" cy="110" r="98"/>
+        <circle class="timer-arc"   cx="110" cy="110" r="98" id="timerArc"/>
+      </svg>
+      <div class="timer-inner">
+        <div class="timer-num" id="timerNum">10</div>
+      </div>
+    </div>
+
+    <button class="start-btn" id="startBtn" onclick="startTimer()">开始</button>
+  </div>
+</div>
+
+<div class="quiz-overlay" id="quizOverlay">
+  <div class="quiz-inner">
+    <div class="answer-timer-wrap" id="answerTimerWrap">
+      <div class="answer-timer-num-row">
+        <div class="answer-timer-num" id="answerTimerNum">10</div>
+        <div class="answer-timer-label">秒</div>
+      </div>
+      <div class="answer-bar-bg"><div class="answer-bar" id="answerBar"></div></div>
+    </div>
+    <div class="bubbles-row">
+      <div class="bubble bubble-topic" id="bubbleTopic" onclick="selectBubble('topic')">
+        <div class="bubble-text" id="bubbleTopicText">抽题中…</div>
+      </div>
+      <div class="bubble bubble-q" id="bubbleQ" onclick="selectBubble('q')">
+        <span class="q-symbol">？</span>
+      </div>
+    </div>
+    <div class="tap-hint float-hint" id="tapHint">Staff将挑选一个题目进行提问</div>
+  </div>
+</div>
+
+<script>
+/* ── v1.5竖向线条背景，加宽且紧挨，宽度不等 ── */
+(function(){
+  const canvas = document.getElementById('waveCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+
+  // 颜色和宽度（宽度用W的比例，宽且不等）
+  const lines = [
+    { color: '#1BBCB5', wFrac: 0.11, speed: 0.00032, amp: 0.030, phase: 0.0  },
+    { color: '#D8F9FB', wFrac: 0.08, speed: 0.00025, amp: 0.038, phase: 1.2  },
+    { color: '#FEBA50', wFrac: 0.13, speed: 0.00040, amp: 0.026, phase: 2.5  },
+    { color: '#A8F0E4', wFrac: 0.09, speed: 0.00028, amp: 0.034, phase: 3.7  },
+    { color: '#1BBCB5', wFrac: 0.12, speed: 0.00035, amp: 0.028, phase: 5.1  },
+    { color: '#FEE0A0', wFrac: 0.07, speed: 0.00022, amp: 0.042, phase: 0.8  },
+    { color: '#0E8A85', wFrac: 0.10, speed: 0.00038, amp: 0.032, phase: 4.3  },
+    { color: '#D8F9FB', wFrac: 0.11, speed: 0.00029, amp: 0.036, phase: 2.0  },
+    { color: '#FEBA50', wFrac: 0.08, speed: 0.00033, amp: 0.030, phase: 6.2  },
+    { color: '#1BBCB5', wFrac: 0.12, speed: 0.00026, amp: 0.038, phase: 1.8  },
+    { color: '#A8F0E4', wFrac: 0.09, speed: 0.00041, amp: 0.025, phase: 3.3  },
+  ];
+
+  function resize(){
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // 预计算每条线的基准X（紧挨着排列，x=累加宽度中点）
+  function getBaseXs(){
+    const total = lines.reduce((s,l)=>s+l.wFrac,0);
+    const scale = 1.0 / total; // normalize to fill width
+    let cursor = 0;
+    return lines.map(l=>{
+      const cx = (cursor + l.wFrac*0.5) * scale;
+      cursor += l.wFrac;
+      return cx;
+    });
+  }
+  const baseXFracs = getBaseXs();
+
+  function draw(ts){
+    const t = ts * 0.001; // seconds
+    ctx.clearRect(0,0,W,H);
+    ctx.globalAlpha = 0.40;
+
+    const STEPS = Math.ceil(H / 6) + 2;
+
+    lines.forEach((l, i)=>{
+      const baseXFrac = baseXFracs[i];
+      const halfW = l.wFrac * W * 0.52; // slightly wider than center spacing
+      ctx.beginPath();
+      ctx.lineWidth = halfW * 2;
+      ctx.strokeStyle = l.color;
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'round';
+
+      for(let s=0; s<=STEPS; s++){
+        const y = (s/STEPS) * (H+20) - 10;
+        // each segment has a varying amplitude multiplier for organic width feel
+        const ampMod = 1 + 0.3 * Math.sin(y * 0.003 + l.phase * 1.7);
+        const x = baseXFrac * W
+          + Math.sin(y * 0.005 + t * l.speed * 3000 + l.phase) * l.amp * W * ampMod;
+        if(s===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    });
+
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+
+/* ── 倒计时 RAF 驱动，无弹动 ── */
+const CIRC  = 2 * Math.PI * 98;
+const arcEl = document.getElementById('timerArc');
+arcEl.style.strokeDasharray  = CIRC;
+arcEl.style.strokeDashoffset = 0;
+
+const TOTAL = 10;
+let timerRAF     = null;
+let timerStart   = null;
+let running      = false;
+let lastDisplayed = TOTAL;
+let selectedMode = null;
+let answerRAF    = null;
+let answerStart  = null;
+const ANSWER_DURATION = 10000;
+
+function setArc(frac){
+  arcEl.style.strokeDashoffset = CIRC * (1 - Math.max(0, Math.min(1, frac)));
+}
+
+function popNum(val){
+  const el = document.getElementById('timerNum');
+  el.textContent = val;
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+}
+
+function timerTick(ts){
+  if(!timerStart) timerStart = ts;
+  const elapsed   = ts - timerStart;
+  const remaining = Math.max(0, TOTAL * 1000 - elapsed);
+  const frac      = remaining / (TOTAL * 1000);
+  setArc(frac);
+  const disp = Math.ceil(remaining / 1000);
+  if(disp !== lastDisplayed){
+    lastDisplayed = disp;
+    popNum(disp <= 0 ? 0 : disp);
+  }
+  if(remaining > 0){ timerRAF = requestAnimationFrame(timerTick); }
+  else { running = false; onTimerEnd(); }
+}
+
+function startTimer(){
+  if(running) return;
+  running = true; timerStart = null; lastDisplayed = TOTAL;
+  setArc(1); popNum(TOTAL);
+  document.getElementById('startBtn').disabled = true;
+  timerRAF = requestAnimationFrame(timerTick);
+}
+
+const allQ = [
+  '角色有没有拿道具？','角色拿了什么道具？','角色哪只手拿的道具？','角色拿的道具是什么颜色？',
+  '背景是室内还是室外？','场景是白天还是晚上？','卡面的花色是什么？（红/黄/蓝/绿）',
+  '角色穿着的外套是什么颜色？','角色穿着的上衣内搭是什么颜色？','角色的手表戴在哪只手？',
+  '角色是看向镜头还是看向别处？','角色是坐着还是站着？','角色是什么表情？',
+];
+
+function onTimerEnd(){
+  const q = allQ[Math.floor(Math.random()*allQ.length)];
+  document.getElementById('bubbleTopicText').textContent = q;
+  selectedMode = null;
+  document.getElementById('bubbleTopic').classList.remove('selected');
+  document.getElementById('bubbleQ').classList.remove('selected');
+  document.getElementById('answerTimerWrap').classList.remove('visible');
+  document.getElementById('tapHint').textContent = 'Staff将挑选一个题目进行提问';
+  setTimeout(()=>{ document.getElementById('quizOverlay').classList.add('show'); spawnStars(); }, 300);
+}
+
+function selectBubble(mode){
+  if(selectedMode===mode) return;
+  selectedMode = mode;
+  document.getElementById('bubbleTopic').classList.toggle('selected', mode==='topic');
+  document.getElementById('bubbleQ').classList.toggle('selected', mode==='q');
+  document.getElementById('tapHint').textContent = '作答倒计时开始！';
+  startAnswerTimer();
+}
+
+function startAnswerTimer(){
+  if(answerRAF) cancelAnimationFrame(answerRAF);
+  answerStart = null;
+  document.getElementById('answerTimerWrap').classList.add('visible');
+  document.getElementById('answerBar').style.width = '100%';
+  document.getElementById('answerTimerNum').textContent = '10';
+  function tick(ts){
+    if(!answerStart) answerStart = ts;
+    const remaining = Math.max(0, ANSWER_DURATION-(ts-answerStart));
+    document.getElementById('answerBar').style.width = (remaining/ANSWER_DURATION*100)+'%';
+    document.getElementById('answerTimerNum').textContent = Math.ceil(remaining/1000)||'0';
+    if(remaining>0){ answerRAF=requestAnimationFrame(tick); } else { onAnswerEnd(); }
+  }
+  answerRAF = requestAnimationFrame(tick);
+}
+
+function onAnswerEnd(){
+  document.getElementById('overlayEnd').classList.add('show');
+  document.getElementById('overlayDark').classList.add('show');
+  setTimeout(()=>document.getElementById('endText').classList.add('show'), 80);
+}
+
+document.getElementById('quizOverlay').addEventListener('click',function(e){
+  if(!this.querySelector('.quiz-inner').contains(e.target)) resetAll();
+});
+document.getElementById('overlayEnd').addEventListener('click', resetAll);
+document.getElementById('overlayDark').addEventListener('click', resetAll);
+document.getElementById('endText').addEventListener('click', resetAll);
+
+function resetAll(){
+  if(timerRAF)  cancelAnimationFrame(timerRAF);
+  if(answerRAF) cancelAnimationFrame(answerRAF);
+  running=false; selectedMode=null; timerStart=null; answerStart=null; lastDisplayed=TOTAL;
+  setArc(1);
+  const n=document.getElementById('timerNum'); n.textContent=TOTAL; n.classList.remove('pop');
+  document.getElementById('startBtn').disabled=false;
+
+  // 让 end-text 框和覆盖层完全同步淡出
+  const endTextEl = document.getElementById('endText');
+  endTextEl.classList.add('hiding');   // 触发同步淡出transition
+  endTextEl.classList.remove('show');
+
+  // 覆盖层同时淡出
+  document.getElementById('overlayEnd').classList.remove('show');
+  document.getElementById('overlayDark').classList.remove('show');
+  document.getElementById('quizOverlay').classList.remove('show');
+
+  // 动画结束后清理 hiding 类
+  setTimeout(()=>{ endTextEl.classList.remove('hiding'); }, 500);
+
+  document.getElementById('bubbleTopic').classList.remove('selected');
+  document.getElementById('bubbleQ').classList.remove('selected');
+  document.getElementById('answerTimerWrap').classList.remove('visible');
+}
+
+function spawnStars(){
+  for(let i=0;i<6;i++) setTimeout(()=>{
+    const s=document.createElement('div'); s.className='star';
+    s.textContent=['⭐','✨','💫','🌟'][Math.floor(Math.random()*4)];
+    s.style.left=(15+Math.random()*70)+'vw'; s.style.top=(20+Math.random()*60)+'vh';
+    s.style.animationDelay=Math.random()*0.3+'s';
+    document.body.appendChild(s); setTimeout(()=>s.remove(),1200);
+  },i*100);
+}
+</script>
+</body>
+</html>
